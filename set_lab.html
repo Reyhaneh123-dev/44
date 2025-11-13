@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>آزمایشگاه مجموعه‌ها - نسخه فوق حرفه‌ای</title>
+<style>
+body { font-family: Tahoma, sans-serif; direction: rtl; padding:20px; background:#f5f5f5; }
+.page { display:none; }
+.active { display:block; }
+.button { margin:10px 0; padding:10px 18px; background:#4CAF50; color:white; border:none; border-radius:5px; cursor:pointer; font-size:16px; }
+.button:hover { background:#45a049; }
+input, select { margin:5px 0; padding:5px; width:100%; font-size:16px; }
+.output { margin:10px 0; padding:10px; border:1px solid #ccc; min-height:30px; background:white; border-radius:5px; }
+.axis { position:relative; height:60px; margin:20px 0; border-top:2px solid black; }
+.point { position:absolute; width:12px; height:12px; border-radius:50%; top:-5px; background:black; text-align:center; line-height:12px; font-size:12px; }
+.point-empty { border:2px solid black; background:white; }
+.hashed { border-top:2px dashed #000; }
+.hashed-fill { background: repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(0,0,0,0.2) 2px, rgba(0,0,0,0.2) 4px); }
+.loader { width:100%; background:#eee; height:15px; border-radius:5px; }
+.loader-bar { width:0%; height:100%; background:#4CAF50; border-radius:5px; transition:width 0.3s; }
+.venn-circle { width:150px; height:150px; border-radius:50%; border:2px solid #000; display:inline-block; margin:5px; position:relative; text-align:center; vertical-align:middle; }
+.venn-number { position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); font-size:14px; }
+.arrow { width:10px; height:10px; border-left:1px solid black; border-top:1px solid black; transform:rotate(-45deg); display:inline-block; margin-top:-5px; }
+</style>
+</head>
+<body>
+
+<!-- صفحه اول -->
+<div id="page1" class="page active">
+<h2>آزمایشگاه مجموعه‌ها</h2>
+<p>در حال بارگذاری...</p>
+<div class="loader"><div id="loader" class="loader-bar"></div></div>
+<button class="button" onclick="nextPage(2)">شروع</button>
+</div>
+
+<!-- صفحه دوم: مجموعه A -->
+<div id="page2" class="page">
+<h2>تعریف مجموعه A</h2>
+<label>عضو کدام مجموعه شناخته شده است؟</label>
+<select id="setTypeA">
+<option value="N">اعداد طبیعی (N)</option>
+<option value="W">اعداد حسابی (W)</option>
+<option value="Z">اعداد صحیح (Z)</option>
+<option value="Q">اعداد گویا (Q)</option>
+<option value="R">اعداد حقیقی (R)</option>
+<option value="G">اعداد گنگ</option>
+</select>
+<label>شرط مجموعه (به زبان کلامی):</label>
+<input type="text" id="conditionA" placeholder="مثال: اعداد زوج">
+<button class="button" onclick="generateSetA()">نمایش نماد ریاضی</button>
+<div class="output" id="outputA"></div>
+
+<button class="button" onclick="displayMembersA()">نمایش اعضا</button>
+<div class="output" id="membersA"></div>
+
+<button class="button" onclick="displayVennA()">نمایش با نمودار ون</button>
+<div class="output" id="vennA"></div>
+
+<button class="button" onclick="displayAxisA()">نمایش مجموعه روی محور</button>
+<div class="output" id="axisA"></div>
+
+<button class="button" onclick="nextPage(3)">انجام عملیات ریاضی</button>
+</div>
+
+<!-- صفحه سوم: عملیات ریاضی -->
+<div id="page3" class="page">
+<h2>انجام عملیات ریاضی</h2>
+<label>ساخت مجموعه B:</label>
+<select id="createB" onchange="showBOptions()">
+<option value="members">نوشتن اعضا</option>
+<option value="symbol">نماد ریاضی</option>
+<option value="known">انتخاب مجموعه شناخته شده</option>
+</select>
+<div id="optionsB"></div>
+
+<label>انتخاب عملیات روی مجموعه A و B:</label>
+<select id="operation">
+<option value="union">اجتماع</option>
+<option value="intersection">اشتراک</option>
+<option value="difference">تفاضل</option>
+<option value="subset">زیرمجموعه</option>
+<option value="membership">عضو بودن</option>
+</select>
+
+<button class="button" onclick="computeC()">نمایش نتیجه</button>
+<div class="output" id="outputC"></div>
+
+<button class="button" onclick="displayMembersC()">نمایش اعضا</button>
+<div class="output" id="membersC"></div>
+
+<button class="button" onclick="displayVennC()">نمایش با نمودار ون</button>
+<div class="output" id="vennC"></div>
+
+<button class="button" onclick="displayAxisC()">نمایش مجموعه روی محور</button>
+<div class="output" id="axisC"></div>
+</div>
+
+<script>
+// Loader صفحه اول
+let loaderWidth=0;
+let loaderInterval=setInterval(()=>{ loaderWidth++; document.getElementById('loader').style.width=loaderWidth+'%'; if(loaderWidth>=100) clearInterval(loaderInterval); },20);
+function nextPage(num){ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById('page'+num).classList.add('active'); }
+
+// مجموعه‌ها
+let setA={type:null,condition:'',members:[]};
+let setB={type:null,condition:'',members:[]};
+let setC={members:[]};
+
+// تولید مجموعه A
+function generateSetA(){
+  let type=document.getElementById('setTypeA').value;
+  let cond=document.getElementById('conditionA').value;
+  setA.type=type; setA.condition=cond;
+  document.getElementById('outputA').innerText=`A = { x ∈ ${type} | ${cond} }`;
+  setA.members=[];
+  if(type==='N'||type==='W'||type==='Z'){
+    for(let i=0;i<20;i++){
+      if(cond.includes('زوج')&&i%2===0) setA.members.push(i);
+      else if(cond.includes('فرد')&&i%2!==0) setA.members.push(i);
+      else if(!cond.includes('زوج')&&!cond.includes('فرد')) setA.members.push(i);
+    }
+  }
+}
+
+// نمایش اعضا
+function displayMembersA(){
+  let out=document.getElementById('membersA');
+  if(['R','G','Q'].includes(setA.type)) out.innerText=`به دلیل اینکه عضو اعداد ${setA.type} است، نمایش آن به صورت اعضا امکان پذیر نیست.`;
+  else out.innerText=`{ ${setA.members.join(', ')} }`;
+}
+
+// نمودار ون انیمیشنی
+function displayVennA(){
+  let out=document.getElementById('vennA');
+  if(['R','G','Q'].includes(setA.type)){ out.innerText='امکان پذیر نیست زیرا مجموعه نامتناهی یا حقیقی یا گنگ یا گویا است.'; return; }
+  out.innerHTML='';
+  let circle=document.createElement('div'); circle.className='venn-circle';
+  out.appendChild(circle);
+  let numberDiv=document.createElement('div'); numberDiv.className='venn-number';
+  circle.appendChild(numberDiv);
+  numberDiv.innerText='در حال رسم...';
+  setTimeout(()=>{ numberDiv.innerText=setA.members.join(','); },500);
+}
+
+// محور پیشرفته با هاشور و فلش دوطرفه
+function displayAxisA(){
+  let out=document.getElementById('axisA'); out.innerHTML='';
+  if(['R','G','Q'].includes(setA.type)){ out.innerText=`به دلیل اینکه عضو اعداد ${setA.type} است، نمایش آن روی محور امکان پذیر نیست.`; return; }
+
+  let axis=document.createElement('div'); axis.className='axis'; out.appendChild(axis);
+
+  // فلش دوطرفه
+  let leftArrow=document.createElement('div'); leftArrow.className='arrow'; leftArrow.style.position='absolute'; leftArrow.style.left='-10px';
+  axis.appendChild(leftArrow);
+  let rightArrow=document.createElement('div'); rightArrow.className='arrow'; rightArrow.style.position='absolute'; rightArrow.style.right='-10px'; rightArrow.style.transform='rotate(135deg)';
+  axis.appendChild(rightArrow);
+
+  // نقاط با فاصله دقیق و هاشور بین آنها
+  setA.members.forEach((v,i)=>{
+    let pt=document.createElement('div'); pt.className='point'; pt.style.left=(i*25)+'px';
+    axis.appendChild(pt);
+    if(i>0){ let line=document.createElement('div'); line.className='hashed'; line.style.position='absolute'; line.style.left=((i-1)*25)+'px'; line.style.width='25px'; line.style.top='5px'; axis.appendChild(line); }
+  });
+}
+
+// مجموعه B
+function showBOptions(){
+  let sel=document.getElementById('createB').value;
+  let div=document.getElementById('optionsB');
+  if(sel==='members'){ div.innerHTML=`<label>اعضا را وارد کنید (با کاما جدا کنید):</label><input id="membersBInput" placeholder="مثال: 1,2,3">`; }
+  else if(sel==='symbol'){ div.innerHTML=`<label>شرط مجموعه B (مثال: اعداد زوج)</label><input id="conditionBInput">`; }
+  else if(sel==='known'){ div.innerHTML=`<label>انتخاب مجموعه شناخته شده:</label><select id="knownB"><option value="N">اعداد طبیعی (N)</option><option value="W">اعداد حسابی (W)</option><option value="Z">اعداد صحیح (Z)</option><option value="Q">اعداد گویا (Q)</option><option value="R">اعداد حقیقی (R)</option><option value="G">اعداد گنگ</option></select>`; }
+}
+
+// عملیات ریاضی
+function computeC(){
+  let sel=document.getElementById('createB').value; setB.members=[]; setB.type='N';
+  if(sel==='members'){ let val=document.getElementById('membersBInput').value; setB.members=val.split(',').map(x=>x.trim()); }
+  else if(sel==='symbol'){ setB.members=[0,1,2,3,4]; setB.type='N'; }
+  else if(sel==='known'){ setB.type=document.getElementById('knownB').value; setB.members=[]; }
+
+  let op=document.getElementById('operation').value;
+  if(op==='union') setC.members=[...new Set([...setA.members,...setB.members])];
+  else if(op==='intersection') setC.members=setA.members.filter(x=>setB.members.includes(x));
+  else if(op==='difference') setC.members=setA.members.filter(x=>!setB.members.includes(x));
+  else setC.members=[];
+  document.getElementById('outputC').innerText='C = { ... }';
+}
+
+function displayMembersC(){ let out=document.getElementById('membersC'); out.innerText=setC.members.length===0?'امکان نمایش اعضا نیست.':`{ ${setC.members.join(', ')} }`; }
+function displayVennC(){ let out=document.getElementById('vennC'); out.innerText=setC.members.length===0?'امکان نمایش نمودار ون نیست.':`C = { ${setC.members.join(',')} }`; }
+function displayAxisC(){ let out=document.getElementById('axisC'); out.innerText=setC.members.length===0?'امکان نمایش محور نیست.':''; }
+</script>
+</body>
+</html>
